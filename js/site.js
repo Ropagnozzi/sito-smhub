@@ -420,9 +420,10 @@
      CALENDARIO: le quattordicine sono cicli di 14 giorni contati da una data di
      riferimento. Per allinearlo al calendario vero basta cambiare RIFERIMENTO
      (e, se serve, GIORNI). */
-  var RIFERIMENTO = '2026-10-05';   // prima uscita utile: lunedi 5 ottobre 2026
+  var RIFERIMENTO = '2026-10-05';   // da qui sono contati i cicli: lunedi 5 ottobre 2026
   var GIORNI = 14;
-  var FINO_A = '2027-12-31';        // fin dove arriva il calendario
+  var DA = '2027-01-01';            // prima uscita prenotabile
+  var FINO_A = '2027-12-31';        // ultima uscita prenotabile
   var MAIL_RICHIESTE = 'contatti@smhub.it';
   var CHIAVE_SELEZIONE = 'smhubSelezione';
 
@@ -485,6 +486,27 @@
     return (g === 8 || g === 11 ? "all'" : 'al ') + giornoEsteso(data);
   }
 
+  // e "dall'11 gennaio", non "dal 11 gennaio"
+  function dal(data) {
+    var g = data.getDate();
+    return (g === 8 || g === 11 ? "Dall'" : 'Dal ') + giornoEsteso(data);
+  }
+
+  /* I giorni si sommano con setDate, non in millisecondi: fra il 25 ottobre e
+     il cambio d'ora un giorno "dura" 25 ore, e sommando 86.400.000 ms per volta
+     le date scivolavano indietro di un giorno (il lunedi diventava domenica). */
+  function aggiungiGiorni(data, giorni) {
+    var d = new Date(data.getFullYear(), data.getMonth(), data.getDate());
+    d.setDate(d.getDate() + giorni);
+    return d;
+  }
+
+  // distanza in giorni veri, calcolata su date senza ora
+  function giorniTra(da, a) {
+    return Math.round((Date.UTC(a.getFullYear(), a.getMonth(), a.getDate()) -
+      Date.UTC(da.getFullYear(), da.getMonth(), da.getDate())) / 86400000);
+  }
+
   // Tutte le uscite dalla prima utile fino a FINO_A, calcolate una volta sola.
   var calendarioUscite = null;
   function quattordicine() {
@@ -493,17 +515,16 @@
     var limite = new Date(FINO_A + 'T00:00:00');
     var oggi = new Date();
     oggi.setHours(0, 0, 0, 0);
-    // si parte dalla prima uscita che non e gia passata
-    var passi = Math.ceil((oggi - base) / (GIORNI * 86400000));
+    // si parte dalla prima uscita prenotabile, e comunque mai da una gia passata
+    var apertura = new Date(DA + 'T00:00:00');
+    var daQui = apertura > oggi ? apertura : oggi;
+    var passi = Math.ceil(giorniTra(base, daQui) / GIORNI);
     if (passi < 0) passi = 0;
     calendarioUscite = [];
     for (var n = 0; n < 200; n++) {
-      var inizio = new Date(base.getTime() + (passi + n) * GIORNI * 86400000);
+      var inizio = aggiungiGiorni(base, (passi + n) * GIORNI);
       if (inizio > limite) break;
-      calendarioUscite.push({
-        inizio: inizio,
-        fine: new Date(inizio.getTime() + (GIORNI - 1) * 86400000)
-      });
+      calendarioUscite.push({ inizio: inizio, fine: aggiungiGiorni(inizio, GIORNI - 1) });
     }
     return calendarioUscite;
   }
@@ -545,7 +566,7 @@
     var uscite = quattordicine();
     var quante = Number(quanteRichiesta ? quanteRichiesta.value : 1) || 1;
     var inizio = uscite[partenzaScelta].inizio;
-    var fine = new Date(inizio.getTime() + (GIORNI * quante - 1) * 86400000);
+    var fine = aggiungiGiorni(inizio, GIORNI * quante - 1);
     return { inizio: inizio, fine: fine, quante: quante };
   }
 
@@ -553,7 +574,7 @@
     if (!periodoScelto) return;
     var p = periodoCompleto();
     periodoScelto.textContent = p
-      ? 'Dal ' + giornoEsteso(p.inizio) + ' ' + al(p.fine) +
+      ? dal(p.inizio) + ' ' + al(p.fine) +
         ' (' + p.quante + (p.quante === 1 ? ' quattordicina)' : ' quattordicine)')
       : '';
   }
@@ -635,7 +656,7 @@
       righe.push('Richiesta di disponibilità - SM HUB');
       righe.push('');
       righe.push('PERIODO');
-      righe.push('Dal ' + giornoEsteso(p.inizio) + ' ' + al(p.fine) +
+      righe.push(dal(p.inizio) + ' ' + al(p.fine) +
         ' (' + p.quante + (p.quante === 1 ? ' quattordicina)' : ' quattordicine)'));
       righe.push('');
       righe.push('IMPIANTI RICHIESTI (' + selezione.length + ')');
