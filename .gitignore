@@ -1,6 +1,4 @@
-# CNAME: resta fuori finché il sito è in staging, come su sito-diessemedia.
-# Quando si va live con il dominio, si toglie questa riga e si pubblica il file.
-CNAME
+# CNAME: pubblicato dal 18/12/2026, il sito va live su www.smhub.it.
 
 Thumbs.db
 desktop.ini
